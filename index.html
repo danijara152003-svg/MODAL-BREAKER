@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>MODAL BREAKER // OVERCLOCK_FIXED</title>
+    <style>
+        body { background: #000; color: #00f2ff; font-family: 'Courier New', monospace; text-align: center; margin: 0; overflow: hidden; }
+        #controls { padding: 20px; background: #0a0a0a; border-bottom: 2px solid #ff0055; box-shadow: 0 5px 15px rgba(255, 0, 85, 0.3); }
+        
+        .btn-start { 
+            background: #fdee06; color: #000; padding: 15px 40px; 
+            font-size: 22px; font-weight: bold; border: none; 
+            cursor: pointer; text-transform: uppercase; 
+            box-shadow: 0 0 20px #fdee06; border-radius: 5px;
+        }
+        .btn-start:hover { transform: scale(1.05); background: #fff; }
+
+        canvas { 
+            background: radial-gradient(circle, #111 0%, #000 100%); 
+            border: 3px solid #ff0055; 
+            box-shadow: 0 0 30px rgba(255, 0, 85, 0.5); 
+            margin-top: 20px; cursor: none;
+        }
+        
+        #quiz { 
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); 
+            background: #000; border: 4px solid #00f2ff; padding: 30px; 
+            display: none; z-index: 999; width: 400px; 
+            box-shadow: 0 0 60px #00f2ff; border-radius: 15px;
+        }
+        .opt { 
+            display: block; width: 100%; margin: 12px 0; padding: 18px; 
+            background: #111; color: #00f2ff; border: 2px solid #00f2ff; 
+            cursor: pointer; font-family: inherit; font-weight: bold; font-size: 18px; 
+            transition: 0.2s;
+        }
+        .opt:hover { background: #00f2ff; color: #000; box-shadow: 0 0 15px #00f2ff; }
+        
+        .stats { display: flex; justify-content: center; gap: 50px; margin-top: 15px; font-size: 24px; }
+        #lives-val { color: #ff0055; text-shadow: 0 0 10px #ff0055; font-weight: bold; }
+        #pts { color: #fdee06; text-shadow: 0 0 10px #fdee06; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="controls">
+        <h2 style="margin:0 0 10px 0; color:#ff0055; letter-spacing: 2px;">MODAL_VERBS.EXE // PROTOCOL ACTIVE</h2>
+        <button id="btnInit" class="btn-start" onclick="initSystem()">START PROTOCOL</button>
+    </div>
+
+    <div class="stats">
+        <div>SCORE: <span id="pts">0</span></div>
+        <div>LIVES: <span id="lives-val">5</span></div>
+    </div>
+
+    <canvas id="c" width="600" height="420"></canvas>
+
+    <div id="quiz">
+        <p style="color:#ff0055; font-size: 14px; font-weight: bold; margin: 0;">[ SYSTEM PAUSED // VERIFICATION ]</p>
+        <h3 id="qText" style="color:#fff; font-size: 20px; margin: 25px 0;"></h3>
+        <div id="qOpts"></div>
+    </div>
+
+<script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+    let x, y, dx, dy, paddleX, score = 0, lives = 5, paused = false, gameStarted = false;
+    let bricks = [];
+
+    const questions = [
+        {q: "I ___ speak English fluently.", a: "can", o: ["can", "must"]},
+        {q: "You ___ study to pass the exam.", a: "should", o: ["should", "could"]},
+        {q: "___ I borrow your pen, please?", a: "May", o: ["May", "Must"]},
+        {q: "We ___ not steal. It's wrong.", a: "must", o: ["must", "might"]},
+        {q: "It ___ rain later, take an umbrella.", a: "might", o: ["might", "must"]},
+        {q: "I ___ swim when I was four.", a: "could", o: ["could", "should"]},
+        {q: "You ___ touch that! It's hot.", a: "mustn't", o: ["mustn't", "can't"]},
+        {q: "___ you help me with this box?", a: "Can", o: ["Can", "May"]},
+        {q: "We ___ go to the party if we finish.", a: "could", o: ["could", "must"]},
+        {q: "Drivers ___ stop at red lights.", a: "must", o: ["must", "should"]},
+        {q: "You ___ smoke in the hospital.", a: "mustn't", o: ["mustn't", "might"]},
+        {q: "___ you like some coffee?", a: "Would", o: ["Would", "Should"]},
+        {q: "She ___ be at home, the lights are on.", a: "must", o: ["must", "can"]},
+        {q: "If I were you, I ___ go to the doctor.", a: "would", o: ["would", "shall"]},
+        {q: "Children ___ listen to their parents.", a: "should", o: ["should", "might"]},
+        {q: "I ___ go to the gym tomorrow.", a: "might", o: ["might", "would"]},
+        {q: "You ___ wear a seatbelt.", a: "must", o: ["must", "can"]},
+        {q: "___ I open the window?", a: "Shall", o: ["Shall", "Must"]},
+        {q: "He ___ speak French very well.", a: "can", o: ["can", "should"]},
+        {q: "We ___ leave now or we'll be late.", a: "must", o: ["must", "could"]}
+    ];
+
+    function initSystem() {
+        if(gameStarted) return;
+        gameStarted = true;
+        document.getElementById("btnInit").style.display = "none";
+        score = 0; lives = 5;
+        document.getElementById("pts").innerText = score;
+        document.getElementById("lives-val").innerText = lives;
+        
+        for(let c=0; c<6; c++) {
+            bricks[c] = [];
+            for(let r=0; r<4; r++) {
+                bricks[c][r] = {x: 0, y: 0, s: 1};
+            }
+        }
+        resetPhysics();
+        requestAnimationFrame(draw);
+    }
+
+    function resetPhysics() {
+        x = canvas.width/2;
+        y = canvas.height - 40;
+        dx = 5.2; 
+        dy = -5.2;
+        paddleX = (canvas.width - 100) / 2;
+    }
+
+    canvas.addEventListener("mousemove", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const root = document.documentElement;
+        const mouseX = e.clientX - rect.left - root.scrollLeft;
+        paddleX = mouseX - 50;
+        if(paddleX < 0) paddleX = 0;
+        if(paddleX > canvas.width - 100) paddleX = canvas.width - 100;
+    });
+
+    function showQuiz(brick) {
+        paused = true;
+        const q = questions[Math.floor(Math.random() * questions.length)];
+        document.getElementById("qText").innerText = q.q;
+        const box = document.getElementById("qOpts");
+        box.innerHTML = "";
+        document.getElementById("quiz").style.display = "block";
+
+        q.o.forEach((opt) => {
+            const b = document.createElement("button");
+            b.className = "opt";
+            b.innerText = opt;
+            b.onclick = () => {
+                if(opt.toLowerCase() === q.a.toLowerCase()) { 
+                    brick.s = 0;
+                    score += 100; 
+                    document.getElementById("pts").innerText = score;
+                } else {
+                    lives--;
+                    document.getElementById("lives-val").innerText = lives;
+                    if(lives <= 0) { alert("CRITICAL FAILURE: GAME OVER"); location.reload(); }
+                }
+                document.getElementById("quiz").style.display = "none";
+                paused = false;
+                requestAnimationFrame(draw);
+            };
+            box.appendChild(b);
+        });
+    }
+
+    function draw() {
+        if(!gameStarted || paused) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        for(let c=0; c<6; c++) {
+            for(let r=0; r<4; r++) {
+                let b = bricks[c][r];
+                if(b.s === 1) {
+                    b.x = c * 92 + 30; 
+                    b.y = r * 30 + 60;
+                    ctx.fillStyle = "#ff0055";
+                    ctx.fillRect(b.x, b.y, 85, 22);
+                    
+                    if(x > b.x && x < b.x + 85 && y > b.y && y < b.y + 22) {
+                        dy = -dy;
+                        showQuiz(b);
+                        return;
+                    }
+                }
+            }
+        }
+
+        ctx.beginPath();
+        ctx.arc(x, y, 9, 0, Math.PI*2);
+        ctx.fillStyle = "#00f2ff";
+        ctx.fill();
+        ctx.closePath();
+
+        ctx.fillStyle = "#fdee06";
+        ctx.fillRect(paddleX, canvas.height - 15, 100, 10);
+
+        if(x + dx > canvas.width - 9 || x + dx < 9) dx = -dx;
+        if(y + dy < 9) dy = -dy;
+        else if(y + dy > canvas.height - 15) {
+            if(x > paddleX && x < paddleX + 100) {
+                dy = -dy;
+            } else {
+                lives--;
+                document.getElementById("lives-val").innerText = lives;
+                if(lives <= 0) {
+                    alert("OVERCLOCK FAILURE: GAME OVER");
+                    location.reload();
+                } else {
+                    resetPhysics();
+                }
+            }
+        }
+
+        x += dx;
+        y += dy;
+        requestAnimationFrame(draw);
+    }
+</script>
+
+</body>
+</html>
